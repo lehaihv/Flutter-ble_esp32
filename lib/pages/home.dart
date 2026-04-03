@@ -118,6 +118,7 @@ class _HomePageState extends State<HomePage> {
 
     // Clear connection state in provider first
     provider.clearConnection();
+    debugPrint("Provider connection state cleared");
 
     // Force full BLE disconnect — retry until actually disconnected
     for (int attempt = 0; attempt < 3; attempt++) {
@@ -127,6 +128,7 @@ class _HomePageState extends State<HomePage> {
           device.deviceId,
           timeout: const Duration(seconds: 5),
         );
+        debugPrint("Disconnect attempt ${attempt + 1} completed without error");
       } catch (e) {
         debugPrint("Disconnect error (attempt ${attempt + 1}): $e");
       }
@@ -135,12 +137,16 @@ class _HomePageState extends State<HomePage> {
       try {
         final state = await UniversalBle.getConnectionState(device.deviceId);
         debugPrint("Connection state after attempt ${attempt + 1}: $state");
-        if (state == BleConnectionState.disconnected) break;
+        if (state == BleConnectionState.disconnected) {
+          debugPrint("Device confirmed disconnected on attempt ${attempt + 1}");
+          break;
+        }
       } catch (e) {
         debugPrint("Get connection state error: $e");
         break;
       }
 
+      debugPrint("Waiting 1s before retry...");
       await Future.delayed(const Duration(seconds: 1));
     }
 
