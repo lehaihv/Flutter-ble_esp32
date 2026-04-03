@@ -344,7 +344,8 @@ class _DevicePageState extends State<DevicePage> {
     if (_isCleaningUp) return;
     _isCleaningUp = true;
 
-    // Store navigator before async operations
+    // Capture provider and navigator BEFORE any async operations
+    final provider = context.read<DeviceProvider>();
     final navigator = Navigator.of(context);
 
     // Cancel stream subscriptions immediately (prevents setState after dispose)
@@ -353,7 +354,7 @@ class _DevicePageState extends State<DevicePage> {
     _hrStreamSubscription = null;
     _tempStreamSubscription = null;
 
-    // Unsubscribe from notifications (but KEEP connection alive!)
+    // Unsubscribe from notifications (but KEEP connection alive for quick re-entry!)
     try {
       await UniversalBle.unsubscribe(
         _deviceId,
@@ -370,15 +371,11 @@ class _DevicePageState extends State<DevicePage> {
       debugPrint("Unsubscribe error (ignored): $e");
     }
 
-    // Clear connection state (but don't disconnect!)
-    if (mounted) {
-      context.read<DeviceProvider>().clearConnection();
-    }
+    // Clear connection state BEFORE popping
+    provider.clearConnection();
 
     // Pop immediately for responsive UI
-    if (mounted) {
-      navigator.pop();
-    }
+    navigator.pop();
   }
 
   @override
