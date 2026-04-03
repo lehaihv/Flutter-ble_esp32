@@ -4,6 +4,7 @@ import 'package:universal_ble/universal_ble.dart';
 import '../providers/device_provider.dart';
 import 'scan_page.dart';
 import 'device_page.dart';
+import 'dart:async';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -162,11 +163,45 @@ class _HomePageState extends State<HomePage> {
       debugPrint("Scan refresh error (ignored): $e");
     }
 
+    // Verify ESP32 is advertising by scanning for it
+    debugPrint("Scanning to verify ESP32 is advertising: ${device.deviceId}");
+    bool foundInScan = false;
+    try {
+      final completer = Completer<void>();
+      final subscription = UniversalBle.scanStream.listen((bleDevice) {
+        if (bleDevice.deviceId == device.deviceId) {
+          debugPrint("✅ ESP32 FOUND in scan! Device: ${bleDevice.name ?? 'Unknown'}");
+          foundInScan = true;
+          if (!completer.isCompleted) completer.complete();
+        }
+      });
+
+      UniversalBle.startScan();
+
+      // Wait up to 10 seconds for the device to appear
+      await completer.future.timeout(const Duration(seconds: 10));
+      
+      UniversalBle.stopScan();
+      await subscription.cancel();
+    } on TimeoutException {
+      if (!foundInScan) {
+        debugPrint("❌ ESP32 NOT FOUND in 10-second scan — NOT advertising after disconnect");
+        debugPrint("   → ESP32 firmware may not restart advertising on disconnect");
+        debugPrint("   → Check ESP32 onDisconnect callback for advertising->start()");
+      }
+    } catch (e) {
+      debugPrint("Scan verification error: $e");
+    }
+
     // Remove from saved devices
     await provider.removeDevice(device.deviceId);
     if (!mounted) return;
     messenger.showSnackBar(
-      const SnackBar(content: Text('Device removed')),
+      SnackBar(
+        content: Text(foundInScan 
+          ? '${device.name} removed'
+          : '${device.name} removed — ESP32 not advertising (check firmware)'),
+      ),
     );
   }
 
