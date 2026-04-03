@@ -4,7 +4,6 @@ import 'package:universal_ble/universal_ble.dart';
 import '../providers/device_provider.dart';
 import 'scan_page.dart';
 import 'device_page.dart';
-import 'dart:async';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -115,93 +114,27 @@ class _HomePageState extends State<HomePage> {
     if (confirmed != true || !mounted) return;
 
     final provider = context.read<DeviceProvider>();
-    final messenger = ScaffoldMessenger.of(context);
 
     // Clear connection state in provider first
     provider.clearConnection();
-    debugPrint("Provider connection state cleared");
 
-    // Force full BLE disconnect — retry until actually disconnected
-    for (int attempt = 0; attempt < 3; attempt++) {
-      try {
-        debugPrint("Disconnect attempt ${attempt + 1}: ${device.deviceId}");
-        await UniversalBle.disconnect(
-          device.deviceId,
-          timeout: const Duration(seconds: 5),
-        );
-        debugPrint("Disconnect attempt ${attempt + 1} completed without error");
-      } catch (e) {
-        debugPrint("Disconnect error (attempt ${attempt + 1}): $e");
-      }
-
-      // Verify the device is actually disconnected
-      try {
-        final state = await UniversalBle.getConnectionState(device.deviceId);
-        debugPrint("Connection state after attempt ${attempt + 1}: $state");
-        if (state == BleConnectionState.disconnected) {
-          debugPrint("Device confirmed disconnected on attempt ${attempt + 1}");
-          break;
-        }
-      } catch (e) {
-        debugPrint("Get connection state error: $e");
-        break;
-      }
-
-      debugPrint("Waiting 1s before retry...");
-      await Future.delayed(const Duration(seconds: 1));
-    }
-
-    // Refresh Android BLE scanner state by briefly starting/stopping a scan
-    // This clears Android's internal BLE cache and helps discover stale connections
+    // Force full BLE disconnect
     try {
-      UniversalBle.startScan();
-      await Future.delayed(const Duration(seconds: 2));
-      UniversalBle.stopScan();
-      await Future.delayed(const Duration(milliseconds: 500));
-      debugPrint("BLE scanner state refreshed");
+      debugPrint("Disconnecting BLE: ${device.deviceId}");
+      await UniversalBle.disconnect(
+        device.deviceId,
+        timeout: const Duration(seconds: 5),
+      );
+      debugPrint("BLE disconnect completed");
     } catch (e) {
-      debugPrint("Scan refresh error (ignored): $e");
-    }
-
-    // Verify ESP32 is advertising by scanning for it
-    debugPrint("Scanning to verify ESP32 is advertising: ${device.deviceId}");
-    bool foundInScan = false;
-    try {
-      final completer = Completer<void>();
-      final subscription = UniversalBle.scanStream.listen((bleDevice) {
-        if (bleDevice.deviceId == device.deviceId) {
-          debugPrint("✅ ESP32 FOUND in scan! Device: ${bleDevice.name ?? 'Unknown'}");
-          foundInScan = true;
-          if (!completer.isCompleted) completer.complete();
-        }
-      });
-
-      UniversalBle.startScan();
-
-      // Wait up to 10 seconds for the device to appear
-      await completer.future.timeout(const Duration(seconds: 10));
-      
-      UniversalBle.stopScan();
-      await subscription.cancel();
-    } on TimeoutException {
-      if (!foundInScan) {
-        debugPrint("❌ ESP32 NOT FOUND in 10-second scan — NOT advertising after disconnect");
-        debugPrint("   → ESP32 firmware may not restart advertising on disconnect");
-        debugPrint("   → Check ESP32 onDisconnect callback for advertising->start()");
-      }
-    } catch (e) {
-      debugPrint("Scan verification error: $e");
+      debugPrint("Disconnect error (proceeding anyway): $e");
     }
 
     // Remove from saved devices
     await provider.removeDevice(device.deviceId);
     if (!mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(foundInScan 
-          ? '${device.name} removed'
-          : '${device.name} removed — ESP32 not advertising (check firmware)'),
-      ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${device.name} removed')),
     );
   }
 
