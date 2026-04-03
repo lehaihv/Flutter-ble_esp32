@@ -114,24 +114,47 @@ class _HomePageState extends State<HomePage> {
     if (confirmed != true || !mounted) return;
 
     final provider = context.read<DeviceProvider>();
+    final messenger = ScaffoldMessenger.of(context);
 
     // Clear connection state in provider first
     provider.clearConnection();
 
-    // Force full BLE disconnect so ESP32 can restart advertising
-    try {
-      debugPrint("Disconnecting BLE: ${device.deviceId}");
-      await UniversalBle.disconnect(
-        device.deviceId,
-        timeout: const Duration(seconds: 5),
-      );
-      debugPrint("BLE disconnect completed");
-    } catch (e) {
-      debugPrint("Disconnect error/timeout (proceeding anyway): $e");
+    // Force full BLE disconnect — retry until actually disconnected
+    for (int attempt = 0; attempt < 3; attempt++) {
+      try {
+        debugPrint("Disconnect attempt ${attempt + 1}: ${device.deviceId}");
+        await UniversalBle.disconnect(
+          device.deviceId,
+          timeout: const Duration(seconds: 5),
+        );
+      } catch (e) {
+        debugPrint("Disconnect error (attempt ${attempt + 1}): $e");
+      }
+
+      // Verify the device is actually disconnected
+      try {
+        final state = await UniversalBle.getConnectionState(device.deviceId);
+        debugPrint("Connection state after attempt ${attempt + 1}: $state");
+        if (state == BleConnectionState.disconnected) break;
+      } catch (e) {
+        debugPrint("Get connection state error: $e");
+        break; // If we can't check state, assume disconnected and proceed
+      }
+
+      // Wait before retry
+      await Future.delayed(const Duration(seconds: 1));
     }
 
-    // Remove from saved devices (synchronous — no await after this)
-    provider.removeDevice(device.deviceId);
+    // Give Android BLE stack time to fully release the GATT object
+    // and ESP32 time to restart advertising
+    await Future.delayed(const Duration(seconds: 3));
+
+    // Remove from saved devices
+    await provider.removeDevice(device.deviceId);
+    if (!mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Device removed')),
+    );
   }
 
   void openScanPage(BuildContext context) {
