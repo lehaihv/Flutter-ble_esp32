@@ -33,6 +33,7 @@ class _HomePageState extends State<HomePage> {
 
     final deviceId = device.deviceId;
     final deviceName = device.name;
+    bool shouldNavigate = true;
 
     try {
       debugPrint("Connecting to $deviceId...");
@@ -45,33 +46,50 @@ class _HomePageState extends State<HomePage> {
       debugPrint("Connected successfully");
 
       if (!mounted) return;
+      shouldNavigate = true;
+
+      // Close loading dialog
       Navigator.of(context).pop();
-      await Future.delayed(const Duration(milliseconds: 50));
 
       if (!mounted) return;
       context.read<DeviceProvider>().setConnectedDevice(deviceId);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Connected to $deviceName")),
-      );
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => DevicePage(
-            device: BleDevice(deviceId: deviceId, name: deviceName),
+
+      // Snackbar may fail if widget is being disposed — silently ignore
+      try {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Connected to $deviceName")),
+        );
+      } catch (_) {}
+
+      if (shouldNavigate && mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => DevicePage(
+              device: BleDevice(deviceId: deviceId, name: deviceName),
+            ),
           ),
-        ),
-      );
+        );
+      }
     } catch (e) {
       debugPrint("Connection failed: $e");
       if (!mounted) return;
-      Navigator.of(context).pop();
-      await Future.delayed(const Duration(milliseconds: 50));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Connection failed: ${e.toString().substring(0, 100)}"),
-          duration: const Duration(seconds: 4),
-        ),
-      );
+
+      // Close loading dialog — ignore if already dismissed
+      try {
+        Navigator.of(context).pop();
+      } catch (_) {}
+
+      // Snackbar may fail if widget is being disposed — silently ignore
+      try {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Connection failed: ${e.toString().substring(0, 100)}"),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+      } catch (_) {}
     }
   }
 
@@ -109,9 +127,11 @@ class _HomePageState extends State<HomePage> {
     provider.removeDevice(device.deviceId);
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${device.name} removed')),
-    );
+    try {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${device.name} removed')),
+      );
+    } catch (_) {}
   }
 
   void openScanPage(BuildContext context) {
