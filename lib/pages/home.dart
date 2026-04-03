@@ -113,27 +113,22 @@ class _HomePageState extends State<HomePage> {
 
     if (confirmed != true || !mounted) return;
 
+    // Capture ALL dependencies before any async operation
     final provider = context.read<DeviceProvider>();
+    final messenger = ScaffoldMessenger.of(context);
 
-    // Clear connection state in provider first
+    // Clear connection state
     provider.clearConnection();
 
-    // Force full BLE disconnect
-    try {
-      debugPrint("Disconnecting BLE: ${device.deviceId}");
-      await UniversalBle.disconnect(
-        device.deviceId,
-        timeout: const Duration(seconds: 5),
-      );
-      debugPrint("BLE disconnect completed");
-    } catch (e) {
-      debugPrint("Disconnect error (proceeding anyway): $e");
-    }
+    // Disconnect — fire and forget
+    UniversalBle.disconnect(device.deviceId, timeout: const Duration(seconds: 5))
+        .catchError((e) => debugPrint("Disconnect error: $e"));
 
-    // Remove from saved devices
-    await provider.removeDevice(device.deviceId);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    // Remove from saved — fire and forget (SharedPreferences persists)
+    provider.removeDevice(device.deviceId);
+
+    // Show snackbar immediately
+    messenger.showSnackBar(
       SnackBar(content: Text('${device.name} removed')),
     );
   }
