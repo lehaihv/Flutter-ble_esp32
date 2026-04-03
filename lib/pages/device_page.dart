@@ -344,10 +344,6 @@ class _DevicePageState extends State<DevicePage> {
     if (_isCleaningUp) return;
     _isCleaningUp = true;
 
-    // Capture provider and navigator BEFORE any async operations
-    final provider = context.read<DeviceProvider>();
-    final navigator = Navigator.of(context);
-
     // Cancel stream subscriptions immediately (prevents setState after dispose)
     await _hrStreamSubscription?.cancel();
     await _tempStreamSubscription?.cancel();
@@ -371,11 +367,14 @@ class _DevicePageState extends State<DevicePage> {
       debugPrint("Unsubscribe error (ignored): $e");
     }
 
-    // Clear connection state BEFORE popping
-    provider.clearConnection();
+    // Check if widget is still mounted before touching context
+    if (!mounted) return;
 
-    // Pop immediately for responsive UI
-    navigator.pop();
+    // Clear connection state
+    context.read<DeviceProvider>().clearConnection();
+
+    // Pop immediately
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
