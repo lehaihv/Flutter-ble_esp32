@@ -113,6 +113,9 @@ class _HomePageState extends State<HomePage> {
 
     if (confirmed != true || !mounted) return;
 
+    // Capture scaffold messenger before async operations
+    final messenger = ScaffoldMessenger.of(context);
+
     // Clear connection state in provider first
     context.read<DeviceProvider>().clearConnection();
 
@@ -159,7 +162,8 @@ class _HomePageState extends State<HomePage> {
     // Remove from saved devices
     if (!mounted) return;
     await context.read<DeviceProvider>().removeDevice(device.deviceId);
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (!mounted) return;
+    messenger.showSnackBar(
       SnackBar(content: Text('${device.name} removed — scan again to rediscover')),
     );
   }
