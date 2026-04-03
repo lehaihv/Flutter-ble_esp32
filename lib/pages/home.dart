@@ -84,6 +84,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _removeDevice(SavedDevice device) async {
+    // Capture dependencies before dialog await
+    final provider = context.read<DeviceProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -102,11 +106,7 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    if (confirmed != true || !mounted) return;
-
-    // Capture ALL dependencies before any async operation
-    final provider = context.read<DeviceProvider>();
-    final messenger = ScaffoldMessenger.of(context);
+    if (confirmed != true) return;
 
     // Clear connection state
     provider.clearConnection();
