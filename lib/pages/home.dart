@@ -24,6 +24,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _connectToDevice(SavedDevice device) async {
+    // Capture dependencies before any async operation
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<DeviceProvider>();
+
     // Show loading
     showDialog(
       context: context,
@@ -34,32 +39,25 @@ class _HomePageState extends State<HomePage> {
     try {
       debugPrint("Connecting to ${device.deviceId}...");
 
-      // autoConnect: false for direct connection attempt
-      // autoConnect: true can hang on stale Android BLE cache entries
       await UniversalBle.connect(
         device.deviceId,
         autoConnect: false,
       );
-      
+
       debugPrint("Connected successfully");
 
-      if (!mounted) return;
-
       // Close loading dialog
-      Navigator.of(context).pop();
+      if (context.mounted) navigator.pop();
 
-      // Wait for dialog to close
-      await Future.delayed(const Duration(milliseconds: 100));
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
+      // Update provider and navigate
+      provider.setConnectedDevice(device.deviceId);
+      messenger.showSnackBar(
         SnackBar(content: Text("Connected to ${device.name}")),
       );
 
       // Navigate to device page
-      if (mounted) {
-        Navigator.of(context).push(
+      if (context.mounted) {
+        navigator.push(
           MaterialPageRoute(
             builder: (_) => DevicePage(
               device: BleDevice(
@@ -72,18 +70,11 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (e) {
       debugPrint("Connection failed: $e");
-      
-      if (!mounted) return;
 
       // Close loading dialog
-      Navigator.of(context).pop();
+      if (context.mounted) navigator.pop();
 
-      // Wait for dialog to close
-      await Future.delayed(const Duration(milliseconds: 100));
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text("Connection failed: ${e.toString().substring(0, 100)}"),
           duration: const Duration(seconds: 4),
