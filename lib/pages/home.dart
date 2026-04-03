@@ -138,16 +138,23 @@ class _HomePageState extends State<HomePage> {
         if (state == BleConnectionState.disconnected) break;
       } catch (e) {
         debugPrint("Get connection state error: $e");
-        break; // If we can't check state, assume disconnected and proceed
+        break;
       }
 
-      // Wait before retry
       await Future.delayed(const Duration(seconds: 1));
     }
 
-    // Give Android BLE stack time to fully release the GATT object
-    // and ESP32 time to restart advertising
-    await Future.delayed(const Duration(seconds: 3));
+    // Refresh Android BLE scanner state by briefly starting/stopping a scan
+    // This clears Android's internal BLE cache and helps discover stale connections
+    try {
+      UniversalBle.startScan();
+      await Future.delayed(const Duration(seconds: 2));
+      UniversalBle.stopScan();
+      await Future.delayed(const Duration(milliseconds: 500));
+      debugPrint("BLE scanner state refreshed");
+    } catch (e) {
+      debugPrint("Scan refresh error (ignored): $e");
+    }
 
     // Remove from saved devices
     await provider.removeDevice(device.deviceId);
