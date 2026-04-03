@@ -37,6 +37,9 @@ Thumbs.db
 *~
 *.bak
 *.tmp
+.idea/
+.vscode/
+.qwen/
 
 # Logs
 *.log
