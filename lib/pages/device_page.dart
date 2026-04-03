@@ -292,16 +292,16 @@ class _DevicePageState extends State<DevicePage> {
         }
       }
     } else {
-      // DISCONNECT - Fully disconnect from BLE device
-      debugPrint("User requested disconnect...");
-
+      // DISCONNECT - Just unsubscribe, keep BLE connection alive
+      debugPrint("User requested disconnect (keeping BLE connection)...");
+      
       // Cancel subscriptions
       await _hrStreamSubscription?.cancel();
       await _tempStreamSubscription?.cancel();
       _hrStreamSubscription = null;
       _tempStreamSubscription = null;
-
-      // Unsubscribe and disconnect from device
+      
+      // Unsubscribe from notifications (but DON'T disconnect from device!)
       try {
         await UniversalBle.unsubscribe(
           _deviceId,
@@ -313,21 +313,20 @@ class _DevicePageState extends State<DevicePage> {
           BleUuids.temperatureService,
           BleUuids.temperatureMeasurement,
         );
-        await UniversalBle.disconnect(_deviceId, timeout: const Duration(seconds: 5));
-        debugPrint("Disconnected from BLE device");
+        debugPrint("Unsubscribed from notifications (BLE connection kept alive)");
       } catch (e) {
-        debugPrint("Disconnect error: $e");
+        debugPrint("Unsubscribe error: $e");
       }
-
+      
       // Clear connection state
       if (mounted) {
         context.read<DeviceProvider>().clearConnection();
       }
-
+      
       setState(() {
         _isManuallyDisconnected = true;
       });
-
+      
       // Show message
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -354,7 +353,7 @@ class _DevicePageState extends State<DevicePage> {
     _hrStreamSubscription = null;
     _tempStreamSubscription = null;
 
-    // Unsubscribe from notifications
+    // Unsubscribe from notifications (but KEEP connection alive!)
     try {
       await UniversalBle.unsubscribe(
         _deviceId,
@@ -366,21 +365,12 @@ class _DevicePageState extends State<DevicePage> {
         BleUuids.temperatureService,
         BleUuids.temperatureMeasurement,
       );
-      debugPrint("Unsubscribed from notifications");
+      debugPrint("Unsubscribed from notifications (connection kept alive)");
     } catch (e) {
       debugPrint("Unsubscribe error (ignored): $e");
     }
 
-    // Fully disconnect BLE connection (ESP32 needs this to restart advertising)
-    try {
-      debugPrint("Disconnecting BLE: $_deviceId");
-      await UniversalBle.disconnect(_deviceId, timeout: const Duration(seconds: 5));
-      debugPrint("BLE disconnected");
-    } catch (e) {
-      debugPrint("Disconnect error (ignored): $e");
-    }
-
-    // Clear connection state
+    // Clear connection state (but don't disconnect!)
     if (mounted) {
       context.read<DeviceProvider>().clearConnection();
     }
