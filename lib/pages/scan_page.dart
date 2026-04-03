@@ -69,14 +69,26 @@ class _ScanPageState extends State<ScanPage> {
         builder: (_) => const Center(child: CircularProgressIndicator()),
       );
 
-      // Use autoConnect: false for direct connection
-      // autoConnect: true can hang indefinitely on Android
-      // especially after a recent disconnect
-      debugPrint("Connecting to device...");
-      await UniversalBle.connect(
-        device.deviceId,
-        autoConnect: false,
-      );
+      // ESP32 may need time to fully reset its BLE stack after advertising starts
+      // Give it a moment before attempting connection
+      await Future.delayed(const Duration(milliseconds: 1500));
+
+      // Try up to 3 times in case ESP32 BLE stack isn't ready
+      for (int attempt = 1; attempt <= 3; attempt++) {
+        try {
+          debugPrint("Connection attempt $attempt...");
+          await UniversalBle.connect(
+            device.deviceId,
+            autoConnect: false,
+          );
+          debugPrint("Connected successfully on attempt $attempt");
+          break;
+        } catch (e) {
+          if (attempt == 3) rethrow;
+          debugPrint("Connection failed on attempt $attempt: $e, retrying...");
+          await Future.delayed(const Duration(milliseconds: 1000));
+        }
+      }
       
       debugPrint("Connected successfully");
 
