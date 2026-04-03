@@ -32,13 +32,13 @@ class _HomePageState extends State<HomePage> {
     );
 
     try {
-      debugPrint("Connecting to device...");
+      debugPrint("Connecting to ${device.deviceId}...");
 
-      // Use autoConnect: true - more reliable after recent disconnect
-      // ESP32 may still be clearing connection state
+      // autoConnect: false for direct connection attempt
+      // autoConnect: true can hang on stale Android BLE cache entries
       await UniversalBle.connect(
         device.deviceId,
-        autoConnect: true,
+        autoConnect: false,
       );
       
       debugPrint("Connected successfully");
@@ -132,8 +132,9 @@ class _HomePageState extends State<HomePage> {
       debugPrint("Disconnect error/timeout (proceeding anyway): $e");
     }
 
-    // Give ESP32 time to restart advertising after GATT disconnect
-    await Future.delayed(const Duration(seconds: 3));
+    // Give Android/ESP32 time to fully clean up GATT connection
+    // and restart advertising
+    await Future.delayed(const Duration(seconds: 5));
 
     // Remove from saved devices
     await provider.removeDevice(device.deviceId);
