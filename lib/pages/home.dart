@@ -127,26 +127,12 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
-    // Listen for connection state change (Stream<bool> — true = connected, false = disconnected)
-    final disconnectedFuture = UniversalBle.connectionStream(device.deviceId)
-        .firstWhere((isConnected) => !isConnected)
-        .timeout(
-      const Duration(seconds: 5),
-      onTimeout: () {
-        debugPrint("Disconnect timeout — ESP32 may need more time");
-        return false;
-      },
-    );
-
-    // Force disconnect at BLE level
+    // Force disconnect at BLE level with a short timeout
+    // The default timeout in universal_ble is 60s — too long
     try {
       debugPrint("Disconnecting BLE: ${device.deviceId}");
-      await UniversalBle.disconnect(device.deviceId);
-      debugPrint("Disconnect command sent");
-
-      // Wait for actual disconnect confirmation
-      await disconnectedFuture;
-      debugPrint("BLE confirmed disconnected");
+      await UniversalBle.disconnect(device.deviceId, timeout: const Duration(seconds: 5));
+      debugPrint("BLE disconnect completed");
     } catch (e) {
       debugPrint("Disconnect error/timeout (proceeding anyway): $e");
     }
@@ -157,7 +143,7 @@ class _HomePageState extends State<HomePage> {
     await Future.delayed(const Duration(milliseconds: 100));
 
     // Wait for ESP32 to restart advertising
-    await Future.delayed(const Duration(seconds: 2));
+    await Future.delayed(const Duration(seconds: 3));
 
     // Remove from saved devices
     if (!mounted) return;
