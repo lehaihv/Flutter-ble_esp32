@@ -24,11 +24,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _connectToDevice(SavedDevice device) async {
-    // Capture dependencies before any async operation
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final provider = context.read<DeviceProvider>();
-
     // Show loading
     showDialog(
       context: context,
@@ -36,45 +31,42 @@ class _HomePageState extends State<HomePage> {
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
+    final deviceId = device.deviceId;
+    final deviceName = device.name;
+
     try {
-      debugPrint("Connecting to ${device.deviceId}...");
+      debugPrint("Connecting to $deviceId...");
 
       await UniversalBle.connect(
-        device.deviceId,
+        deviceId,
         autoConnect: false,
       );
 
       debugPrint("Connected successfully");
 
-      // Close loading dialog
-      if (context.mounted) navigator.pop();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await Future.delayed(const Duration(milliseconds: 50));
 
-      // Update provider and navigate
-      provider.setConnectedDevice(device.deviceId);
-      messenger.showSnackBar(
-        SnackBar(content: Text("Connected to ${device.name}")),
+      if (!mounted) return;
+      context.read<DeviceProvider>().setConnectedDevice(deviceId);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Connected to $deviceName")),
       );
-
-      // Navigate to device page
-      if (context.mounted) {
-        navigator.push(
-          MaterialPageRoute(
-            builder: (_) => DevicePage(
-              device: BleDevice(
-                deviceId: device.deviceId,
-                name: device.name,
-              ),
-            ),
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => DevicePage(
+            device: BleDevice(deviceId: deviceId, name: deviceName),
           ),
-        );
-      }
+        ),
+      );
     } catch (e) {
       debugPrint("Connection failed: $e");
-
-      // Close loading dialog
-      if (context.mounted) navigator.pop();
-
-      messenger.showSnackBar(
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await Future.delayed(const Duration(milliseconds: 50));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text("Connection failed: ${e.toString().substring(0, 100)}"),
           duration: const Duration(seconds: 4),
@@ -84,10 +76,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _removeDevice(SavedDevice device) async {
-    // Capture dependencies before dialog await
-    final provider = context.read<DeviceProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -106,7 +94,9 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+
+    final provider = context.read<DeviceProvider>();
 
     // Clear connection state
     provider.clearConnection();
@@ -118,8 +108,8 @@ class _HomePageState extends State<HomePage> {
     // Remove from saved — fire and forget (SharedPreferences persists)
     provider.removeDevice(device.deviceId);
 
-    // Show snackbar immediately
-    messenger.showSnackBar(
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('${device.name} removed')),
     );
   }
