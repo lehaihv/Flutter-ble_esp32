@@ -4,7 +4,6 @@ import 'package:universal_ble/universal_ble.dart';
 import '../providers/device_provider.dart';
 import 'scan_page.dart';
 import 'device_page.dart';
-import 'dart:async';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -112,63 +111,57 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    if (confirmed == true && mounted) {
-      // Clear connection state in provider first
-      context.read<DeviceProvider>().clearConnection();
+    if (confirmed != true || !mounted) return;
 
-      // Show loading while disconnecting
-      if (mounted) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => const Center(child: CircularProgressIndicator()),
-        );
-      }
+    // Clear connection state in provider first
+    context.read<DeviceProvider>().clearConnection();
 
-      // Listen for connection state change to confirm disconnect
-      final disconnectedFuture = UniversalBle.connectionStateStream
-          .where((event) =>
-              event.deviceId == device.deviceId &&
-              event.connectionState == UniversalConnectionState.disconnected)
-          .first
-          .timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {
-          debugPrint("Disconnect timeout — ESP32 may need more time");
-          throw TimeoutException("Disconnect timeout");
-        },
-      );
+    // Show loading while disconnecting
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
 
-      // Force disconnect at BLE level
-      try {
-        debugPrint("Disconnecting BLE: ${device.deviceId}");
-        await UniversalBle.disconnect(device.deviceId);
-        debugPrint("Disconnect command sent");
+    // Listen for connection state change (Stream<bool> — true = connected, false = disconnected)
+    final disconnectedFuture = UniversalBle.connectionStream(device.deviceId)
+        .firstWhere((isConnected) => !isConnected)
+        .timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        debugPrint("Disconnect timeout — ESP32 may need more time");
+        return false;
+      },
+    );
 
-        // Wait for actual disconnect confirmation
-        await disconnectedFuture;
-        debugPrint("BLE confirmed disconnected");
-      } catch (e) {
-        debugPrint("Disconnect error/timeout (proceeding anyway): $e");
-      }
+    // Force disconnect at BLE level
+    try {
+      debugPrint("Disconnecting BLE: ${device.deviceId}");
+      await UniversalBle.disconnect(device.deviceId);
+      debugPrint("Disconnect command sent");
 
-      // Close loading dialog
-      if (mounted) {
-        Navigator.of(context).pop();
-        await Future.delayed(const Duration(milliseconds: 100));
-      }
-
-      // Wait for ESP32 to restart advertising
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Remove from saved devices
-      if (mounted) {
-        await context.read<DeviceProvider>().removeDevice(device.deviceId);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${device.name} removed — scan again to rediscover')),
-        );
-      }
+      // Wait for actual disconnect confirmation
+      await disconnectedFuture;
+      debugPrint("BLE confirmed disconnected");
+    } catch (e) {
+      debugPrint("Disconnect error/timeout (proceeding anyway): $e");
     }
+
+    // Close loading dialog
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    await Future.delayed(const Duration(milliseconds: 100));
+
+    // Wait for ESP32 to restart advertising
+    await Future.delayed(const Duration(seconds: 2));
+
+    // Remove from saved devices
+    if (!mounted) return;
+    await context.read<DeviceProvider>().removeDevice(device.deviceId);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${device.name} removed — scan again to rediscover')),
+    );
   }
 
   void openScanPage(BuildContext context) {
