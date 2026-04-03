@@ -69,11 +69,13 @@ class _ScanPageState extends State<ScanPage> {
         builder: (_) => const Center(child: CircularProgressIndicator()),
       );
 
-      // Use autoConnect: true for initial connection (device might be advertising)
+      // Use autoConnect: false for direct connection
+      // autoConnect: true can hang indefinitely on Android
+      // especially after a recent disconnect
       debugPrint("Connecting to device...");
       await UniversalBle.connect(
         device.deviceId,
-        autoConnect: true,  // Use autoConnect for first-time connections
+        autoConnect: false,
       );
       
       debugPrint("Connected successfully");
