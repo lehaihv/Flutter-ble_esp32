@@ -113,8 +113,6 @@ class _HomePageState extends State<HomePage> {
 
     if (confirmed != true || !mounted) return;
 
-    // Capture dependencies before async operations
-    final messenger = ScaffoldMessenger.of(context);
     final provider = context.read<DeviceProvider>();
 
     // Clear connection state in provider first
@@ -132,16 +130,8 @@ class _HomePageState extends State<HomePage> {
       debugPrint("Disconnect error/timeout (proceeding anyway): $e");
     }
 
-    // Give Android/ESP32 time to fully clean up GATT connection
-    // and restart advertising
-    await Future.delayed(const Duration(seconds: 5));
-
-    // Remove from saved devices
-    await provider.removeDevice(device.deviceId);
-    if (!mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text('${device.name} removed')),
-    );
+    // Remove from saved devices (synchronous — no await after this)
+    provider.removeDevice(device.deviceId);
   }
 
   void openScanPage(BuildContext context) {
