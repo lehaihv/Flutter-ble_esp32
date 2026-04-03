@@ -120,7 +120,7 @@ class _HomePageState extends State<HomePage> {
     // Clear connection state in provider first
     provider.clearConnection();
 
-    // Force disconnect at BLE level with short timeout
+    // Force full BLE disconnect so ESP32 can restart advertising
     try {
       debugPrint("Disconnecting BLE: ${device.deviceId}");
       await UniversalBle.disconnect(
@@ -131,6 +131,9 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       debugPrint("Disconnect error/timeout (proceeding anyway): $e");
     }
+
+    // Give ESP32 time to restart advertising after GATT disconnect
+    await Future.delayed(const Duration(seconds: 3));
 
     // Remove from saved devices
     await provider.removeDevice(device.deviceId);
