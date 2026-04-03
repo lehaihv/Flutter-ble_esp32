@@ -44,13 +44,6 @@ class _ScanPageState extends State<ScanPage> {
     UniversalBle.scanStream.listen((device) {
       if (!mounted) return;
 
-      // Filter: only show ESP32 heart rate sensor
-      // You can remove this filter to show all devices
-      final name = device.name ?? '';
-      if (!name.contains('blehr')) {
-        return;
-      }
-
       // prevent duplicates
       if (!devices.any((d) => d.deviceId == device.deviceId)) {
         setState(() {
