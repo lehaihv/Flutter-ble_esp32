@@ -33,11 +33,12 @@ class _HomePageState extends State<HomePage> {
 
     try {
       debugPrint("Connecting to device...");
-      
-      // Connect without autoConnect - should be instant if already connected
+
+      // Use autoConnect: true - more reliable after recent disconnect
+      // ESP32 may still be clearing connection state
       await UniversalBle.connect(
         device.deviceId,
-        autoConnect: false,  // Fast connection
+        autoConnect: true,
       );
       
       debugPrint("Connected successfully");
@@ -111,18 +112,23 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (confirmed == true && mounted) {
-      // Disconnect from device BEFORE removing (so ESP32 restarts advertising)
+      // Clear connection state in provider first
+      context.read<DeviceProvider>().clearConnection();
+
+      // Force disconnect to clear universal_ble internal state
       try {
-        debugPrint("Disconnecting from device before removal...");
+        debugPrint("Force disconnecting from ${device.deviceId}...");
         await UniversalBle.disconnect(device.deviceId);
-        debugPrint("Device disconnected");
+        debugPrint("Device disconnected successfully");
       } catch (e) {
-        debugPrint("Disconnect error (ignored): $e");
+        debugPrint("Disconnect error (expected if not connected): $e");
       }
-      
-      // Wait for ESP32 to restart advertising
-      await Future.delayed(const Duration(milliseconds: 500));
-      
+
+      // Longer delay: ESP32 needs time to clear connection state and restart advertising
+      // 2 seconds is the minimum for reliable reconnection
+      await Future.delayed(const Duration(seconds: 2));
+
+      // Remove from saved devices
       if (mounted) {
         await context.read<DeviceProvider>().removeDevice(device.deviceId);
         ScaffoldMessenger.of(context).showSnackBar(
